@@ -1,4 +1,3 @@
-% Kompilasi: pdflatex main.tex (dua kali). Kelas: IEEEtran, mode conference.
 \documentclass[conference,a4paper]{IEEEtran}
 \usepackage[utf8]{inputenc}
 \usepackage[T1]{fontenc}
@@ -7,23 +6,20 @@
 \usepackage{graphicx}
 \graphicspath{{figures/}}
 
-% Label berbahasa Indonesia
 \renewcommand{\abstractname}{Abstrak}
 \renewcommand{\IEEEkeywordsname}{Kata kunci}
 \renewcommand{\figurename}{Gambar}
 \renewcommand{\tablename}{TABEL}
 \renewcommand{\refname}{Daftar Pustaka}
-% Pola pemenggalan bawaan berbahasa Inggris, jadi pemenggalan otomatis dimatikan
 \hyphenpenalty=10000
 \exhyphenpenalty=10000
 \emergencystretch=3em
-% Baris baru di blok penulis (3 + 2)
 \makeatletter
 \newcommand{\linebreakand}{\end{@IEEEauthorhalign}\hfill\mbox{}\par\mbox{}\hfill\begin{@IEEEauthorhalign}}
 \makeatother
 
 \begin{document}
-\title{Perbandingan Memory-Based, Model-Based, Content-Based, dan Hybrid Pipeline untuk Rekomendasi Gim Steam}
+\title{Evaluasi Hybrid Pipeline Dua Tahap terhadap Komponen Memory-Based, Model-Based, dan Content-Based pada Rekomendasi Gim Steam}
 \author{\IEEEauthorblockN{Siti Zahrah Alysa Shafiyyah}
 \IEEEauthorblockA{\textit{Program Studi S1 Informatika}\\
 \textit{Universitas Telkom}\\
@@ -89,7 +85,7 @@ Dua temuan metodologis menjadi dasar evaluasi dalam penelitian ini. Pertama, mod
 \section{Metodologi}
 
 \subsection{Dataset dan Pembagian Data}
-Data berasal dari Steam Dataset 2025~\cite{steam}. Interaksi CF berupa ulasan pengguna dengan rating biner: 1 untuk ulasan yang merekomendasikan gim dan 0 untuk yang tidak. Data dibagi secara acak menjadi 80\% data latih dan 20\% data uji. Untuk CBF, setiap aplikasi diwakili oleh teks hasil pembersihan yang menggabungkan nama, deskripsi, dan genre. Tabel~\ref{tab:dataset} merangkum datanya.
+Data berasal dari Steam Dataset 2025~\cite{steam}. Interaksi CF berupa ulasan pengguna dengan rating biner: 1 untuk ulasan yang merekomendasikan gim dan 0 untuk yang tidak. Data dibagi secara acak menjadi 80\% data latih dan 20\% data uji. Untuk CBF, setiap aplikasi diwakili oleh teks hasil pembersihan yang memuat nama, deskripsi, dan label genre. Tabel~\ref{tab:dataset} merangkum datanya.
 
 \begin{table}[!t]
 \caption{Statistik Dataset}
@@ -131,6 +127,7 @@ Dua ciri data ini penting untuk membaca hasil. Rating condong ke positif, sehing
 
 
 \subsection{Memory-Based: User-Based KNN}
+\label{sec:knn}
 Rating diubah menjadi sinyal $r_{ui}\in\{1,-1\}$ agar ulasan negatif tidak tertukar dengan data kosong yang bernilai 0. Kemiripan pengguna $u$ dan $v$ dihitung dengan kosinus atas baris matriks interaksi:
 \begin{equation}
 s_{uv}=\frac{\mathbf{r}_u\cdot\mathbf{r}_v}{\|\mathbf{r}_u\|\,\|\mathbf{r}_v\|}
@@ -147,7 +144,7 @@ SVD++ memprediksi rating dari rata-rata global $\mu$, bias pengguna $b_u$, bias 
 \begin{equation}
 \hat{r}_{ui}=\mu+b_u+b_i+\mathbf{q}_i^{\top}\left(\mathbf{p}_u+|N(u)|^{-\frac{1}{2}}\sum_{j\in N(u)}\mathbf{y}_j\right)
 \end{equation}
-dengan $\mathbf{p}_u$ dan $\mathbf{q}_i$ sebagai vektor laten pengguna dan gim, $N(u)$ himpunan gim yang diulas pengguna pada data latih, dan $\mathbf{y}_j$ vektor implisit gim $j$. Parameter dilatih dengan stochastic gradient descent untuk meminimalkan galat kuadrat teregularisasi, dengan pembaruan dikelompokkan per pengguna dan laju belajar menyusut 5\% setiap epoch.
+dengan $\mathbf{p}_u$ dan $\mathbf{q}_i$ sebagai vektor laten pengguna dan gim, $N(u)$ himpunan gim yang diulas pengguna pada data latih, dan $\mathbf{y}_j$ vektor implisit gim $j$. Parameter dilatih dengan stochastic gradient descent untuk meminimalkan galat kuadrat teregularisasi, dengan pembaruan dikelompokkan per pengguna dan laju belajar menyusut 5\% setiap epoch. Laju belajar untuk $b_u$, $\mathbf{p}_u$, dan $\mathbf{y}_j$ juga dikalikan $|N(u)|^{-\frac{1}{2}}$.
 
 Enam kombinasi hyperparameter diuji pada 10\% data latih yang disisihkan sebagai validasi. Konfigurasi dengan RMSE validasi terendah (0,3727) memakai 32 faktor laten, laju belajar 0,01, regularisasi faktor 0,08, regularisasi bias 0,025, dan 25 epoch. Model akhir kemudian dilatih ulang pada seluruh data latih.
 
@@ -159,13 +156,14 @@ Profil pengguna $\mathbf{m}_u$ adalah rata-rata vektor topik gim yang diulas pos
 \begin{equation}
 \hat{s}_{ui}^{\mathrm{CBF}}=\cos(\mathbf{m}_u,\boldsymbol{\theta}_i),\quad \mathbf{m}_u=\frac{1}{|L(u)|}\sum_{j\in L(u)}\boldsymbol{\theta}_j
 \end{equation}
+Sebanyak 97\% pengguna evaluasi memiliki profil. Sisanya tidak memiliki ulasan positif pada gim berfitur konten di data latih, sehingga tidak menerima rekomendasi CBF dan skor CBF-nya pada hybrid bernilai 0.
 
 \subsection{Hybrid Pipeline}
 Hybrid memadukan strategi cascade dan weighted~\cite{burke}, seperti pada Gambar~\ref{fig:pipeline}. Pada tahap 1, KNN menghasilkan kandidat berupa gim berskor positif yang belum pernah diulas pengguna. Pada tahap 2, SVD++ dan CBF menilai ulang kandidat yang sama. KNN dipilih sebagai sumber kandidat karena jauh lebih akurat daripada dua model lain pada seluruh katalog.
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{pipeline.png}
+\includegraphics[width=0.9\columnwidth]{pipeline.png}
 \caption{Alur hybrid pipeline. KNN menentukan kandidat, sedangkan SVD++ dan CBF hanya menata ulang kandidat tersebut.}
 \label{fig:pipeline}
 \end{figure}
@@ -178,7 +176,7 @@ dengan $w_1+w_2+w_3=1$. Seluruh 66 kombinasi bobot kelipatan 0,1 diuji. Dua konf
 
 
 \subsection{Protokol Evaluasi}
-Gim relevan bagi seorang pengguna adalah gim yang diulas positif pada data uji dan belum muncul pada data latihnya. Evaluasi Top-N mencakup 10.490 pengguna yang memiliki data latih dan minimal satu gim relevan. Setiap model meranking seluruh katalog CF tanpa pengambilan sampel negatif. Metriknya adalah Precision@10, Recall@10, dan NDCG@10~\cite{ndcg}:
+Gim relevan bagi seorang pengguna adalah gim yang diulas positif pada data uji dan belum muncul pada data latihnya. Evaluasi Top-N mencakup 10.490 pengguna yang memiliki data latih dan minimal satu gim relevan. SVD++ dan CBF meranking seluruh katalog CF tanpa pengambilan sampel negatif, sedangkan KNN hanya merekomendasikan gim berskor positif sesuai aturan pada Bagian~\ref{sec:knn}. Gim yang sudah ada pada data latih pengguna dikeluarkan dari rekomendasi. Ketiga model dievaluasi ulang dengan protokol ini agar hasilnya sebanding. Metriknya adalah Precision@10, Recall@10, dan NDCG@10~\cite{ndcg}:
 \begin{equation}
 \mathrm{Precision@}n=\frac{h_u}{n},\quad \mathrm{Recall@}n=\frac{h_u}{|G_u|}
 \end{equation}
@@ -219,7 +217,7 @@ Gambar~\ref{fig:konvergensi} memperlihatkan celah antara galat latih dan validas
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{konvergensi-svdpp.png}
+\includegraphics[width=0.9\columnwidth]{konvergensi-svdpp.png}
 \caption{RMSE latih dan validasi SVD++ terbaik, digambar pada epoch yang tercatat di log pelatihan.}
 \label{fig:konvergensi}
 \end{figure}
@@ -248,11 +246,11 @@ SVD++ & 0,0004 & 0,0018 & 0,0009 \\
 \end{tabular}
 \end{table}
 
-Nilai precision yang rendah sebagian berasal dari struktur data. Dari pengguna yang memiliki ulasan positif pada data uji, 51,7\% hanya memiliki satu. Dengan daftar sepanjang 10, pemeringkat sempurna pun hanya mencapai Precision@10 sekitar 0,21, sehingga Recall@10 dan NDCG@10 lebih informatif pada data ini.
+Nilai precision yang rendah sebagian berasal dari struktur data. Dari 10.638 pengguna yang memiliki ulasan positif pada data uji, 51,7\% hanya memiliki satu. Dengan daftar sepanjang 10, pemeringkat sempurna pun hanya mencapai Precision@10 sekitar 0,21, sehingga Recall@10 dan NDCG@10 lebih informatif pada data ini.
 
 
 \subsection{Penyebab Lemahnya SVD++ dan CBF-LDA}
-Parameter SVD++ menunjukkan bahwa model ini hampir tidak personal. Pada pasangan data uji, simpangan baku kontribusi bias pengguna adalah 0,105 dan bias gim 0,121, sedangkan suku interaksi laten hanya 0,018. Bila suku laten dibuang, RMSE praktis tidak berubah (0,3729 dibandingkan 0,3731). Bias pengguna sama untuk semua gim, sehingga peringkat ditentukan terutama oleh bias gim dan hampir seragam antarpengguna. Akibatnya, dari 22.517 gim hanya 502 yang pernah masuk Top-10, dan sepuluh gim teratas mengisi 57,2\% slot, seperti pada Gambar~\ref{fig:diagnosis}(a). Analisis konsentrasi ini memakai skor mentah tanpa mengeluarkan gim yang sudah diulas.
+Parameter SVD++ menunjukkan bahwa model ini hampir tidak personal. Pada pasangan data uji, simpangan baku kontribusi bias pengguna adalah 0,105 dan bias gim 0,121, sedangkan suku interaksi laten hanya 0,018. Bila suku laten dibuang, RMSE praktis tidak berubah (0,3729 dibandingkan 0,3731). Bias pengguna sama untuk semua gim, sehingga peringkat ditentukan terutama oleh bias gim dan hampir seragam antarpengguna. Akibatnya, dari 22.517 gim hanya 502 yang pernah masuk Top-10, dan sepuluh gim teratas mengisi 57,2\% slot, seperti pada Gambar~\ref{fig:diagnosis}(a). Analisis konsentrasi ini mencakup 10.638 pengguna tersebut dan memakai skor mentah tanpa mengeluarkan gim yang sudah diulas.
 
 \begin{figure}[!t]
 \centering
@@ -289,11 +287,11 @@ KNN + 200 teratas SVD++ dan CBF & 0,2333 & 404 \\
 \end{tabular}
 \end{table}
 
-Tabel~\ref{tab:kandidat} memperlihatkan bahwa menambah kandidat dari SVD++ dan CBF tidak banyak membantu. Jumlah kandidat yang membesar sekitar 31 kali hanya menaikkan batas atas sebesar 0,045, sementara tugas pemeringkatan menjadi jauh lebih sulit. Itulah alasan desain akhir tetap memakai kandidat KNN.
+Tabel~\ref{tab:kandidat} memperlihatkan bahwa menambah kandidat dari SVD++ dan CBF tidak banyak membantu. Jumlah kandidat yang membesar sekitar 31 kali hanya menaikkan batas atas sebesar 0,045, sementara tugas pemeringkatan menjadi jauh lebih sulit.
 
 
 \subsection{Performa Hybrid}
-Pada pengguna validasi, bobot terbaik tanpa syarat adalah (0,9; 0; 0,1) untuk KNN, SVD++, dan CBF, dengan NDCG@10 0,1211, sama dengan KNN murni hingga empat desimal. Bobot terbaik yang melibatkan ketiga model adalah (0,8; 0,1; 0,1) dengan NDCG@10 0,1198. Pencarian bobot pada dasarnya memilih KNN dan memberi porsi kecil kepada dua model lain. Tabel~\ref{tab:hybrid} dan Gambar~\ref{fig:hybrid} menyajikan hasil pada pengguna uji akhir.
+Pada pengguna validasi, bobot terbaik tanpa syarat adalah (0,9; 0; 0,1) untuk KNN, SVD++, dan CBF, dengan NDCG@10 0,1211, sama dengan KNN murni hingga empat desimal. Bobot terbaik yang melibatkan ketiga model adalah (0,8; 0,1; 0,1) dengan NDCG@10 0,1198. Tabel~\ref{tab:hybrid} dan Gambar~\ref{fig:hybrid} menyajikan hasil pada pengguna uji akhir.
 
 \begin{table}[!t]
 \caption{Performa Hybrid pada 5.245 Pengguna Uji Akhir}
@@ -324,18 +322,18 @@ Tiga model (0,8; 0,1; 0,1) & 0,0354 & 0,1430 & 0,1175 \\
 
 \begin{figure}[!t]
 \centering
-\includegraphics[width=\columnwidth]{hasil-hybrid.png}
+\includegraphics[width=0.9\columnwidth]{hasil-hybrid.png}
 \caption{Recall@10 dan NDCG@10 tiap konfigurasi pada pengguna uji akhir. Garis putus-putus adalah batas atas recall kelompok ini.}
 \label{fig:hybrid}
 \end{figure}
 
 Hybrid tiga model tidak berbeda nyata dari KNN. Selisih Recall@10 adalah $+$0,0009 dengan interval kepercayaan (IK) 95\% dari $-$0,0005 sampai $+$0,0024, dan selisih NDCG@10 adalah $-$0,0004 dengan IK 95\% dari $-$0,0014 sampai $+$0,0006. Pada batas atas interval sekalipun, kenaikan recall hanya sekitar 1,7\% secara relatif, terlalu kecil untuk membenarkan biaya melatih dan memelihara dua model tambahan.
 
-Recall@10 SVD++ dan CBF naik menjadi sekitar 0,115 ketika menata ulang kandidat KNN. Kenaikan ini tidak membuktikan bahwa keduanya pemeringkat yang baik. Pengguna yang memiliki kandidat rata-rata hanya mempunyai 16,4 kandidat, sehingga daftar Top-10 memuat sebagian besar kandidat apa pun urutannya. NDCG@10, yang peka terhadap urutan, menunjukkan mutu sebenarnya: SVD++ 33\% dan CBF 29\% lebih rendah daripada urutan asli KNN. Keuntungan recall tersebut terutama berasal dari penyaringan pada tahap 1.
+Recall@10 SVD++ dan CBF naik menjadi sekitar 0,115 ketika menata ulang kandidat KNN. Kenaikan ini tidak membuktikan bahwa keduanya pemeringkat yang baik. Pengguna yang memiliki kandidat rata-rata hanya mempunyai 16,4 kandidat, sehingga daftar Top-10 memuat sebagian besar kandidat apa pun urutannya. NDCG@10, yang peka terhadap urutan, menunjukkan mutu sebenarnya: SVD++ 33\% dan CBF 29\% lebih rendah daripada urutan asli KNN. Keuntungan recall tersebut terutama berasal dari penyaringan KNN.
 
 
 \subsection{Keterbatasan}
-Hasil ini berlaku dalam batas rancangan eksperimen berikut. Pembagian data bersifat acak, bukan temporal, sehingga ulasan yang lebih baru dapat ikut melatih model. Baseline popularitas dan urutan acak atas kandidat KNN belum diuji, padahal keduanya diperlukan untuk memisahkan pengaruh penyaringan dari pengaruh pemeringkatan. Hyperparameter KNN dan jumlah topik LDA ditetapkan tanpa pencarian, LDA hanya dilatih pada 2,1\% korpus, dan SVD++ belum konvergen.
+Pembagian data bersifat acak, bukan temporal, sehingga ulasan yang lebih baru dapat ikut melatih model. Baseline popularitas dan urutan acak atas kandidat KNN belum diuji, padahal keduanya diperlukan untuk memisahkan pengaruh penyaringan dari pengaruh pemeringkatan. Hyperparameter KNN dan jumlah topik LDA ditetapkan tanpa pencarian, LDA hanya dilatih pada 2,1\% korpus, dan SVD++ belum konvergen.
 
 Evaluasi juga tidak memisahkan 690 gim uji yang tidak memiliki data latih. Pada gim seperti itulah CBF secara teori lebih unggul, karena KNN tidak dapat merekomendasikannya. Selain itu, ulasan dalam dataset sumber merupakan sampel per aplikasi, bukan riwayat lengkap pengguna~\cite{steam}, sehingga gim yang dimainkan tanpa ulasan tercatat dihitung sebagai tidak relevan.
 
